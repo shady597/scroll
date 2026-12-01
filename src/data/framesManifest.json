@@ -1,0 +1,10 @@
+{
+  "sourceFile": "1201.mp4",
+  "frameCount": 362,
+  "fps": 24,
+  "durationSeconds": 15.07,
+  "width": 1600,
+  "height": 900,
+  "totalSizeMB": 24.45,
+  "pattern": "/frames/frame-%04d.webp"
+}

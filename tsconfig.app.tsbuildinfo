@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/preloader.tsx","./src/components/scrollcanvas.tsx","./src/components/storyoverlay.tsx","./src/data/storybeats.ts","./src/hooks/useframesequence.ts"],"version":"5.7.3"}
