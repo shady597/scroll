@@ -3,11 +3,13 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import framesManifest from './data/framesManifest.json';
-import { STORY_BEATS } from './data/storyBeats';
+import { LISTING } from './data/listing';
 import { useFrameSequence } from './hooks/useFrameSequence';
 import { ScrollCanvas, type ScrollCanvasHandle } from './components/ScrollCanvas';
 import { StoryOverlay } from './components/StoryOverlay';
 import { Preloader } from './components/Preloader';
+import { ListingBar } from './components/ListingBar';
+import { PropertyDetails } from './components/PropertyDetails';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -26,8 +28,10 @@ export function App() {
   const lenisRef = useRef<Lenis | null>(null);
 
   const currentFrameRef = useRef(0);
+  const isPausedRef = useRef(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [currentFrame, setCurrentFrame] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
   const getFrameUrl = useMemo(() => formatFrameUrl, []);
 
@@ -79,6 +83,10 @@ export function App() {
         scrub: prefersReducedMotion ? false : 0.35,
         anticipatePin: 1,
         onUpdate: (self) => {
+          // When paused the film holds its frame; scrolling still works and
+          // resuming simply continues from wherever the visitor left off.
+          if (isPausedRef.current) return;
+
           const p = self.progress;
           const targetFrame = Math.min(
             TOTAL_FRAMES - 1,
@@ -112,6 +120,17 @@ export function App() {
     };
   }, []);
 
+  const scrollToElement = useCallback((id: string, duration = 1.2) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const y = el.getBoundingClientRect().top + window.scrollY;
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(y, { duration });
+    } else {
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
+  }, []);
+
   const handleJumpToProgress = useCallback((targetProgress: number) => {
     const st = scrollTriggerRef.current;
     if (!st) return;
@@ -123,6 +142,33 @@ export function App() {
     } else {
       window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
     }
+  }, []);
+
+  // Dragging the progress bar jumps instantly (immediate: true) so the frame
+  // tracks the pointer instead of easing behind it.
+  const handleScrubTo = useCallback((targetProgress: number) => {
+    const st = scrollTriggerRef.current;
+    if (!st) return;
+
+    if (isPausedRef.current) {
+      isPausedRef.current = false;
+      setIsPaused(false);
+    }
+
+    const clamped = Math.max(0, Math.min(1, targetProgress));
+    const targetScrollY = st.start + (st.end - st.start) * clamped;
+
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(targetScrollY, { immediate: true });
+    } else {
+      window.scrollTo({ top: targetScrollY });
+    }
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    const next = !isPausedRef.current;
+    isPausedRef.current = next;
+    setIsPaused(next);
   }, []);
 
   return (
@@ -141,53 +187,23 @@ export function App() {
           currentFrame={currentFrame}
           totalFrames={TOTAL_FRAMES}
           bufferProgress={bufferProgress}
+          isPaused={isPaused}
           onJumpToProgress={handleJumpToProgress}
+          onScrubTo={handleScrubTo}
+          onTogglePause={handleTogglePause}
+          onSkipTour={() => scrollToElement('property-details')}
         />
       </section>
 
-      {/* Post-walkthrough architectural index */}
-      <section className="outro-section" aria-label="Walkthrough summary">
-        <div className="outro-inner">
-          <span className="outro-eyebrow">End of Walkthrough</span>
-          <h2 className="outro-title">Spatial Sequence Index</h2>
-          <p className="outro-lead">
-            Placeholder summary: Select any chapter below to return directly to that moment inside the residence, or adjust story beat copy in{' '}
-            <code>src/data/storyBeats.ts</code>.
-          </p>
+      {/* Static listing details — independent of the scroll film */}
+      <PropertyDetails listing={LISTING} onJumpToProgress={handleJumpToProgress} />
 
-          <div className="outro-grid">
-            {STORY_BEATS.map((beat) => (
-              <button
-                key={beat.id}
-                type="button"
-                className="outro-card"
-                onClick={() => handleJumpToProgress((beat.start + beat.end) * 0.5)}
-              >
-                <div className="outro-card__top">
-                  <span className="outro-card__num">{beat.chapter}</span>
-                  <span className="outro-card__meta">{beat.metaValue}</span>
-                </div>
-                <h3 className="outro-card__title">{beat.label}</h3>
-                <p className="outro-card__desc">{beat.title}</p>
-                <span className="outro-card__action">Jump to section →</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="outro-footer">
-            <button
-              type="button"
-              className="outro-replay"
-              onClick={() => handleJumpToProgress(0)}
-            >
-              Return to Entrance
-            </button>
-            <span className="outro-stats">
-              {TOTAL_FRAMES} WebP frames · {framesManifest.fps} fps · {framesManifest.durationSeconds}s source film
-            </span>
-          </div>
-        </div>
-      </section>
+      <ListingBar
+        listing={LISTING}
+        visible={isReady}
+        onViewDetails={() => scrollToElement('property-details')}
+        onBookViewing={() => scrollToElement('enquire')}
+      />
     </main>
   );
 }

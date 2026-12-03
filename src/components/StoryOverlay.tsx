@@ -5,7 +5,11 @@ interface StoryOverlayProps {
   currentFrame: number;
   totalFrames: number;
   bufferProgress: number;
+  isPaused: boolean;
   onJumpToProgress: (progress: number) => void;
+  onScrubTo: (progress: number) => void;
+  onTogglePause: () => void;
+  onSkipTour: () => void;
 }
 
 function getBeatVisibility(beat: StoryBeat, progress: number): number {
@@ -25,7 +29,11 @@ export function StoryOverlay({
   currentFrame,
   totalFrames,
   bufferProgress,
+  isPaused,
   onJumpToProgress,
+  onScrubTo,
+  onTogglePause,
+  onSkipTour,
 }: StoryOverlayProps) {
   const activeBeat =
     STORY_BEATS.find(
@@ -34,6 +42,7 @@ export function StoryOverlay({
 
   const bufferPct = Math.round(bufferProgress * 100);
   const introOpacity = Math.max(0, Math.min(1, 1 - scrollProgress / 0.055));
+  const progressPct = Math.max(0, Math.min(1, scrollProgress)) * 100;
 
   return (
     <div className="story-overlay">
@@ -52,6 +61,15 @@ export function StoryOverlay({
           <span className="hud-counter">
             {String(currentFrame + 1).padStart(3, '0')} / {String(totalFrames).padStart(3, '0')}
           </span>
+          <button
+            type="button"
+            className={`hud-pause ${isPaused ? 'hud-pause--active' : ''}`}
+            onClick={onTogglePause}
+            aria-pressed={isPaused}
+            aria-label={isPaused ? 'Resume walkthrough' : 'Pause walkthrough'}
+          >
+            {isPaused ? 'Resume' : 'Pause'}
+          </button>
         </div>
       </header>
 
@@ -80,9 +98,12 @@ export function StoryOverlay({
           <span>Scroll to Enter</span>
           <span className="intro-hero__arrow" aria-hidden="true">↓</span>
         </button>
+        <button type="button" className="intro-hero__skip" onClick={onSkipTour}>
+          Skip the animation · view full details
+        </button>
       </div>
 
-      {/* Active Story Beat Cards */}
+      {/* Active Story Beat Cards — anchored to the screen edges, never centre */}
       <div className="beats-stage">
         {STORY_BEATS.map((beat) => {
           const visibility = Math.max(0, Math.min(1, getBeatVisibility(beat, scrollProgress)));
@@ -136,16 +157,28 @@ export function StoryOverlay({
         })}
       </nav>
 
-      {/* Bottom scrub progress bar */}
+      {/* Bottom scrub progress + pause state */}
       <footer className="hud-bottom">
-        <div className="progress-line">
-          <div
-            className="progress-line__fill"
-            style={{ transform: `scaleX(${Math.max(0, Math.min(1, scrollProgress))})` }}
+        <div className="progress-track">
+          <span
+            className="progress-track__fill"
+            style={{ transform: `translateY(-50%) scaleX(${Math.max(0, Math.min(1, scrollProgress))})` }}
+            aria-hidden="true"
+          />
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            step={1}
+            value={Math.round(Math.max(0, Math.min(1, scrollProgress)) * 1000)}
+            onChange={(event) => onScrubTo(Number(event.target.value) / 1000)}
+            className="progress-range"
+            aria-label="Walkthrough progress"
+            aria-valuetext={`${Math.round(progressPct)} percent`}
           />
         </div>
         <div className="hud-bottom__row">
-          <span>Scroll to move through the residence</span>
+          <span>{isPaused ? 'Paused — drag the bar or resume' : 'Scroll or drag to move through the residence'}</span>
           <span>{Math.round(scrollProgress * 100)}%</span>
         </div>
       </footer>
